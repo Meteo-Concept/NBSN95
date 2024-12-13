@@ -73,6 +73,7 @@ extern "C" {
 #define EEPROM_WEIGHT_START_ADD (EEPROM_AD1_AD4_START_ADD + 0x04 * 50)
 #define EEPROM_COUNT_START_ADD (EEPROM_WEIGHT_START_ADD + 0x04 * 50)
 #define EEPROM_INTENSITY_START_ADD (EEPROM_COUNT_START_ADD + 0x04 * 50)
+#define EEPROM_RAINFALL_START_ADD (EEPROM_INTENSITY_START_ADD + 0x04 * 50)
 
 void FLASH_erase(uint32_t page_address, uint8_t page);
 void FLASH_program(uint32_t add, uint32_t *data, uint8_t count);

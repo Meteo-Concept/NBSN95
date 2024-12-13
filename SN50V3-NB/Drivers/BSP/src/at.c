@@ -1065,8 +1065,6 @@ void config_Get(void) {
   if (sensor.GapValue == 0.0)
     sensor.GapValue = 400.0;
 
-  sensor.exit_count = FLASH_read(add + 24);
-
   qband_flag = (FLASH_read(add + 44)) >> 24 & 0xFF;
   sys.tr_time = (FLASH_read(add + 44)) >> 16 & 0xFF;
   if (sys.tr_time == 0)

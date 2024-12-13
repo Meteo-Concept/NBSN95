@@ -2,6 +2,7 @@
 #ifndef __TIME_SERVER_H__
 #define __TIME_SERVER_H__
 
+#include <stdbool.h>
 #include "common.h"
 #include "rtc.h"
 #include "time.h"

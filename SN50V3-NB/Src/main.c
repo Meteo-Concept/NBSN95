@@ -439,7 +439,7 @@ static void USERTASK(void) {
   }
 
   if (tdc_clock_log_flag == 1 && sys.clock_switch == 1 &&
-      nb.uplink_flag != send && sleep_status == 0) {
+     /* nb.uplink_flag != send && */ sleep_status == 0) {
     get_sensorvalue();
     SysTime_t sysTimeCurrent = {0};
     sysTimeCurrent = SysTimeGet();
@@ -448,6 +448,7 @@ static void USERTASK(void) {
     shtDataWrite();
     tdc_clock_log_flag = 0;
     sensor.intensity = 0;
+    sensor.previous_count = sensor.exit_count;
   }
   if (/*nb.recieve_flag == NB_RECIEVE &&*/ nb.dns_flag == running) {
     int dns_num = 7;

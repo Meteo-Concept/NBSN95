@@ -66,6 +66,8 @@ void pro_data_thingspeak(void) {
             hum_value);
     sprintf(buff1 + strlen(buff1), "field7=%.1f",
             (float)sensor.intensity / 10.f);
+    sprintf(buff1 + strlen(buff1), "field8=%.1f",
+            (float)sensor.rainfall / 0.2f);
   }
 
   sprintf(buff + strlen(buff), "%d,%s\r\n", strlen(buff1), buff1);
@@ -90,6 +92,7 @@ void pro_data(void) {
     int16_t tem, hum, d1, d2, d3;
     uint16_t ad0, ad1, ad4, distance, intensity;
     uint32_t count;
+    uint16_t rainfall;
     int32_t weight;
     time_t curtime;
     struct tm *info;
@@ -153,6 +156,9 @@ void pro_data(void) {
         uint32_t r_count_data =
             *(__IO uint32_t *)(EEPROM_COUNT_START_ADD + num * 0x04);
         count = r_count_data;
+        uint32_t r_rainfall =
+            *(__IO uint32_t *)(EEPROM_RAINFALL_START_ADD + num * 0x04);
+        rainfall = r_rainfall & 0xFFFF;
         uint32_t r_intensity =
             *(__IO uint32_t *)(EEPROM_INTENSITY_START_ADD + num * 0x04);
         intensity = r_intensity & 0xFFFF;
@@ -177,9 +183,8 @@ void pro_data(void) {
       } else if (sys.mod == model6) {
         sprintf(buff + strlen(buff), "[%d,\"%s\"]", count, mini);
       } else if (sys.mod == model7) {
-        sprintf(buff + strlen(buff), "[%.1f,%.1f,%d,%.1f,\"%s\"]",
-                (float)tem / 10.0, (float)hum / 10.0, count,
-                (float)intensity / 10.0, mini);
+        sprintf(buff + strlen(buff), "[%d,%.1f,%.1f,\"%s\"]",
+                count, (float)rainfall * 0.2, (float)intensity / 10.0, mini);
       }
     }
     strcat(buff, (char *)"}");
@@ -242,10 +247,6 @@ void mode_data(char *buff) {
   } else if (sys.mod == model6) {
     sprintf(buff + strlen(buff), "\"count\":%d", sensor.exit_count);
   } else if (sys.mod == model7) {
-    sprintf(buff + strlen(buff), "\"temperature\":%.1f,\"humidity\":%.1f,",
-            tem_value, hum_value);
-    sprintf(buff + strlen(buff), "\"count\":%d,", sensor.exit_count);
-    sprintf(buff + strlen(buff), "\"intensity\":%.1f",
-            (float)sensor.intensity / 10.0);
+    sprintf(buff + strlen(buff), "\"count\":%d", sensor.exit_count);
   }
 }

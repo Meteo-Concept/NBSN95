@@ -2,6 +2,8 @@
 #ifndef __COMMON_H__
 #define __COMMON_H__
 
+#include <stdbool.h>
+
 #include "adc.h"
 #include "i2c.h"
 #include "iwdg.h"
@@ -107,8 +109,10 @@ typedef struct {
   uint8_t exit_state;
   uint8_t exit_level;
   uint8_t singal;
+  uint32_t previous_count;
   uint32_t exit_count;
   uint16_t intensity;
+  uint16_t rainfall;
   uint32_t time_stamp;
   int temDs18b20_1;
   int temDs18b20_2;

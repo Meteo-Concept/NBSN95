@@ -33,9 +33,11 @@ extern uint8_t at_downlink_flag;
 extern __IO bool ble_sleep_flags;
 static char at_downlink_data[220] = {0};
 
+#if HMAC_ENABLED
 static uint8_t hmac_key[] = {
     // XXX
 };
+#endif
 
 void product_information_print(void) {
 #ifdef NB_1D
@@ -483,6 +485,9 @@ void txPayLoadDeal(SENSOR *Sensor) {
       uint32_t r_count_data =
           *(__IO uint32_t *)(EEPROM_COUNT_START_ADD + num * 0x04);
       sprintf(Sensor->data + strlen(Sensor->data), "%.8x", r_count_data);
+      uint32_t r_rainfall =
+          *(__IO uint32_t *)(EEPROM_RAINFALL_START_ADD + num * 0x04);
+      sprintf(Sensor->data + strlen(Sensor->data), "%.4x", r_rainfall & 0xFFFF);
       uint32_t r_intensity =
           *(__IO uint32_t *)(EEPROM_INTENSITY_START_ADD + num * 0x04);
       sprintf(Sensor->data + strlen(Sensor->data), "%.4x",
@@ -491,6 +496,7 @@ void txPayLoadDeal(SENSOR *Sensor) {
     sprintf(Sensor->data + strlen(Sensor->data), "%.8x", r_time);
   }
 
+#if HMAC_ENABLED
   size_t msg_len = strlen(Sensor->data);
   uint32_t hmac_len = CMOX_SHA256_SIZE;
   uint8_t hmac[CMOX_SHA256_SIZE] = {0};
@@ -577,6 +583,7 @@ end:
   } else {
     Sensor->data_len = msg_len + sizeof(hmac) * 2;
   }
+# endif
 
   user_main_printf("Sensor->data:%s", Sensor->data);
   user_main_printf("Sensor->data_len:%d", Sensor->data_len);
@@ -592,8 +599,8 @@ void txPayLoadDeal2(SENSOR *Sensor) {
   if (sys.mod == model6) {
     user_main_printf("count is %d ", sensor.exit_count);
   } else if (sys.mod == model7) {
-    user_main_printf("count is %d, intensity is %d", sensor.exit_count,
-                     sensor.intensity);
+    user_main_printf("count is %d, rainfall is %d, intensity is %d", sensor.exit_count,
+                     sensor.rainfall, sensor.intensity);
   }
 }
 
@@ -1002,6 +1009,11 @@ void shtDataINIT(void) {
     uint32_t r_time = *(__IO uint32_t *)(EEPROM_TIME_START_ADD + i * 0x04);
     if (r_time == 0) {
       sys.sht_seq = i;
+      if (i > 0) {
+        sensor.previous_count = sensor.exit_count = *(__IO uint32_t *)(EEPROM_RAINFALL_START_ADD + (i-1) * 0x04);
+      } else {
+        sensor.previous_count = sensor.exit_count = 0;
+      }
       return;
     }
   }
@@ -1012,9 +1024,11 @@ void shtDataINIT(void) {
         *(__IO uint32_t *)(EEPROM_TIME_START_ADD + (i + 1) * 0x04);
     if (r_time_1 >= r_time_2) {
       sys.sht_seq = i + 1;
+      sensor.previous_count = sensor.exit_count = *(__IO uint32_t *)(EEPROM_RAINFALL_START_ADD + i * 0x04);
       return;
     }
   }
+  sensor.previous_count = sensor.exit_count = 0;
 }
 
 void shtDataWrite(void) {
@@ -1089,6 +1103,13 @@ void shtDataWrite(void) {
                                    EEPROM_COUNT_START_ADD + sys.sht_seq * 0x04,
                                    w_count_data);
     HAL_FLASHEx_DATAEEPROM_Lock();
+    uint32_t w_rainfall = sensor.rainfall & 0x0000FFFF;
+    user_main_debug("w_rainfall:%x", w_rainfall);
+    HAL_FLASHEx_DATAEEPROM_Unlock();
+    HAL_FLASHEx_DATAEEPROM_Program(FLASH_TYPEPROGRAMDATA_WORD,
+                                   EEPROM_RAINFALL_START_ADD + sys.sht_seq * 0x04,
+                                   w_rainfall);
+    HAL_FLASHEx_DATAEEPROM_Lock();
     uint32_t w_intensity = sensor.intensity & 0x0000FFFF;
     user_main_debug("w_intensity:%x", w_intensity);
     HAL_FLASHEx_DATAEEPROM_Unlock();
@@ -1118,6 +1139,7 @@ void shtDataClear(void) {
     HAL_FLASHEx_DATAEEPROM_Erase(EEPROM_AD1_AD4_START_ADD + i * 0x04);
     HAL_FLASHEx_DATAEEPROM_Erase(EEPROM_COUNT_START_ADD + i * 0x04);
     HAL_FLASHEx_DATAEEPROM_Erase(EEPROM_INTENSITY_START_ADD + i * 0x04);
+    HAL_FLASHEx_DATAEEPROM_Erase(EEPROM_RAINFALL_START_ADD + i * 0x04);
     HAL_FLASHEx_DATAEEPROM_Erase(EEPROM_WEIGHT_START_ADD + i * 0x04);
   }
   HAL_FLASHEx_DATAEEPROM_Lock();
@@ -1132,7 +1154,7 @@ void shtDataPrint(void) {
 
     if (r_time != 0) {
       int16_t tem, hum, d1, d2, d3;
-      uint16_t ad0, ad1, ad4, distance, intensity;
+      uint16_t ad0, ad1, ad4, distance, intensity, rainfall;
       int32_t weight;
       uint32_t count;
       if (sys.mod == model1) {
@@ -1225,13 +1247,17 @@ void shtDataPrint(void) {
             *(__IO uint32_t *)(EEPROM_COUNT_START_ADD + num * 0x04);
         user_main_debug("r_count_data:%x", r_count_data);
         count = r_count_data;
+        uint32_t r_rainfall =
+            *(__IO uint32_t *)(EEPROM_RAINFALL_START_ADD + num * 0x04);
+        user_main_debug("r_rainfall:%x", r_rainfall);
+        rainfall = r_rainfall & 0xFFFF;
         uint32_t r_intensity =
             *(__IO uint32_t *)(EEPROM_INTENSITY_START_ADD + num * 0x04);
         user_main_debug("r_intensity:%x", r_intensity);
         intensity = r_intensity & 0xFFFF;
-        printf("mod7: tem:%.2f hum:%.2f count:%d intensity:%.1f",
+        printf("mod7: tem:%.2f hum:%.2f count:%d rainfall:%.1f intensity:%.1f ",
                (float)tem / 10.0, (float)hum / 10.0, count,
-               (float)intensity / 10.0);
+               (float) rainfall * 0.2, (float)intensity / 10.0);
         GetTime(r_time);
       }
     }
@@ -1316,6 +1342,9 @@ void get_sensorvalue(void) {
     int32_t Weight = Get_Weight();
     WEIGHT_SCK_DeInit();
     WEIGHT_DOUT_DeInit();
+  }
+  if (sys.mod == model7) {
+    sensor.rainfall = sensor.exit_count - sensor.previous_count;
   }
   HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_SET);
 }
