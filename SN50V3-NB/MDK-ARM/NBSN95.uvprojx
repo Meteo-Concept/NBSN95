@@ -50,7 +50,7 @@
             <InvalidFlash>1</InvalidFlash>
           </TargetStatus>
           <OutputDirectory>NBSN95\</OutputDirectory>
-          <OutputName>SN50V3-NB-GE</OutputName>
+          <OutputName>ECOMATIK-NB-GE</OutputName>
           <CreateExecutable>1</CreateExecutable>
           <CreateLib>0</CreateLib>
           <CreateHexFile>1</CreateHexFile>

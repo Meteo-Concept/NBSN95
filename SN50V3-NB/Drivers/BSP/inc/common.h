@@ -43,7 +43,7 @@ extern "C" {
  * @retval None
  */
 
-#define AT_VERSION_STRING "v1.2.3"
+#define AT_VERSION_STRING "v1.2.4"
 #define product_id 0x04
 
 typedef enum {

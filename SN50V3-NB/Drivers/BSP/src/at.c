@@ -1038,25 +1038,42 @@ void config_Get(void) {
   } else if (strlen((char *)sys.pwd) == 1 && strchr((char *)sys.pwd, '0')) {
     sys.pwd_flag = 2;
   }
-  add = FLASH_USER_START_ADDR_CONFIG;
-  sys.mod = FLASH_read(add + 8) >> 24;
-  if (sys.mod == 0 || sys.mod > model7)
-    sys.mod = model1;
+
+  sys.clock_switch = FLASH_read(add + 116) >> 24 & 0xFF;
+
+  sys.strat_time = FLASH_read(add + 116) >> 8 & 0xFFFF;
 
   sys.tdc = FLASH_read(add + 8) & 0x00FFFFFF;
   if (sys.tdc == 0)
-    sys.tdc = 7200;
+    sys.tdc = 21600;
+
+  sys.sht_noud = FLASH_read(add + 44) & 0xFF;
+  if ((sys.sht_noud == 0) && (noud_flags == 0))
+    sys.sht_noud = 24;
+
+  add = FLASH_USER_START_ADDR_CONFIG;
+  sys.mod = FLASH_read(add + 8) >> 24;
+  if (sys.mod == 0 || sys.mod > model7) {
+    sys.mod = model7;
+    sys.inmod = '2';
+    sys.clock_switch=1;
+    sys.strat_time=0;
+  }
+
 
   sys.inmod = FLASH_read(add + 12) >> 24;
   if (sys.inmod != '0' && sys.inmod != '1' && sys.inmod != '2' &&
       sys.inmod != '3')
-    sys.inmod = sys.mod == 7 ? '2' : '0';
+    sys.inmod = sys.mod == model7 ? '2' : '0';
   EX_GPIO_Init(sys.inmod - 0x30);
-
+ 
+  sys.platform = FLASH_read(add + 48) >> 24 & 0xFF;
   sys.protocol = FLASH_read(add + 12) >> 16 & 0x000000FF;
   if (sys.protocol != COAP_PRO && sys.protocol != UDP_PRO &&
-      sys.protocol != MQTT_PRO && sys.protocol != TCP_PRO)
-    sys.protocol = UDP_PRO;
+      sys.protocol != MQTT_PRO && sys.protocol != TCP_PRO)   {
+    sys.protocol = MQTT_PRO;
+    sys.platform = 5;
+   }
 
   sys.power_time = FLASH_read(add + 16) & 0x0000FFFF;
   sys.rxdl = FLASH_read(add + 16) >> 16 & 0x0000FFFF;
@@ -1068,13 +1085,9 @@ void config_Get(void) {
   qband_flag = (FLASH_read(add + 44)) >> 24 & 0xFF;
   sys.tr_time = (FLASH_read(add + 44)) >> 16 & 0xFF;
   if (sys.tr_time == 0)
-    sys.tr_time = 15;
+    sys.tr_time = 20;
 
   noud_flags = FLASH_read(add + 44) >> 8 & 0xFF;
-
-  sys.sht_noud = FLASH_read(add + 44) & 0xFF;
-  if ((sys.sht_noud == 0) && (noud_flags == 0))
-    sys.sht_noud = 8;
 
   sys.csq_time = FLASH_read(add + 12) & 0xFF;
   if (sys.csq_time == 0)
@@ -1096,11 +1109,6 @@ void config_Get(void) {
 
   sys.log_seq = FLASH_read(add + 116) & 0xFF;
 
-  sys.clock_switch = FLASH_read(add + 116) >> 24 & 0xFF;
-
-  sys.strat_time = FLASH_read(add + 116) >> 8 & 0xFFFF;
-
-  sys.platform = FLASH_read(add + 48) >> 24 & 0xFF;
 
   add = add + 28;
   for (uint8_t i = 0, j = 0; i < 4; i++, j = j + 4) {
@@ -1123,11 +1131,7 @@ void config_Get(void) {
     user.apn[j + 3] = (temp)&0x000000FF;
   }
   if (strlen((char *)user.apn) == 0) {
-#ifdef NB_1D
     sprintf((char *)user.apn, "%s", "iot.1nce.net");
-#else
-    sprintf((char *)user.apn, "%s", "NULL");
-#endif
   }
 
   add = FLASH_USER_START_ADDR_CONFIG + 0x04 * 13;

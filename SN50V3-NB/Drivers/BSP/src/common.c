@@ -870,6 +870,7 @@ void new_firmware_update(void) {
                                    EEPROM_USER_START_ADD,
                                    update_flags); // store hardversion
     HAL_FLASHEx_DATAEEPROM_Lock();
+    printf("%c%c%c%c%c%c\n", sys.pwd[0], sys.pwd[1], sys.pwd[2], sys.pwd[3], sys.pwd[4], sys.pwd[5]);
     at_fdr1_run(NULL);
   }
 }

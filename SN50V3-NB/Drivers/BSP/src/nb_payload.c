@@ -105,10 +105,13 @@ void pro_data(void) {
       if (num2 >= 15)
         num2 = 15;
     }
-    for (uint8_t i = 0; i < num2; i++) {
-      num--;
-      if (num < 0)
-        num = 32 + num;
+
+    num -= num2;
+    if (num < 0)
+      num = 32 + num;
+    for (uint8_t i = 0; i < num2; i++, num++) {
+      if (num >= 32)
+        num -= 32;
       uint32_t r_time = *(__IO uint32_t *)(EEPROM_TIME_START_ADD + num * 0x04);
       curtime = r_time;
       info = localtime(&curtime);
