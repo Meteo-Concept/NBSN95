@@ -1,0 +1,74 @@
+#!/usr/bin/expect -f
+
+set timeout -1
+send_tty "first number (in range 2001-2054): "
+expect_tty -re {(20\d\d*)\n}
+
+set imei "XXXX"
+set imsi "XXXX"
+
+for {set x $expect_out(1,string)} {$x<2055} {incr x} {
+	set timeout -1
+	send_tty "ready for $x, enter password: "
+	expect_tty -re {([0-9a-f]*)\n}
+	set password $expect_out(1,string)
+	send_tty "start node now\n"
+	spawn socat -t0 - /dev/ttyUSB0,b9600,cs8,parenb=0,cstopb=0,clocal=0,echo=0,raw
+	set timeout 60
+	expect {
+		-re {The IMEI number is:([0-9]*)\.} {
+			set imei $expect_out(1,string)
+			exp_continue
+		}
+		-re {The IMSI number is:([0-9]*)\.} {
+			set imsi $expect_out(1,string)
+		}
+		"Restart the module" {
+			set imsi "UNKOWN"
+		}
+		#"Failed to read IMSI number" {exp_continue}
+		timeout exit
+	}
+	sleep 0.5
+	set timeout 10
+	send "$password\n"
+	expect {
+		"Password Incorrect" exit
+		"Password Correct" {sleep 0.2}
+	}
+	expect_before {
+		"ERROR" exit
+		timeout exit
+	}
+	foreach command {
+		"AT+SERVADDR=65.21.75.119,1883\n"
+		"AT+CLIENT=S31-NB_$x\n"
+		"AT+UNAME=Ecomatik/K000697\n"
+		"AT+PWD=XXXXXXXXXXXX\n"
+		"AT+PUBTOPIC=S31-NB/Ecomatik/K000697/S31-NB_$x/json/Pub\n"
+		"AT+SUBTOPIC=S31-NB/Ecomatik/K000697/S31-NB_$x/json/Sub\n"
+		"AT+TDC=21600\n"
+		"AT+INTMOD=2\n"
+		"AT+APN=iot.1nce.net\n"
+		"AT+CFG\n"
+	} {
+		send $command
+		expect {
+			"OK" {sleep 0.2}
+			"Password Correct" {
+				sleep 0.2;
+				send $command
+				exp_continue
+			}
+			"Password Incorrect" {
+				send "$password\n"
+				exp_continue
+			}
+		}
+	}
+	close
+	log_file devices.list
+	send_log "$x,$imei,$imsi,$password\n"
+	log_file
+	wait
+}
