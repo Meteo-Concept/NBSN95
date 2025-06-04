@@ -1049,7 +1049,7 @@ void config_Get(void) {
 
   sys.sht_noud = FLASH_read(add + 44) & 0xFF;
   if ((sys.sht_noud == 0) && (noud_flags == 0))
-    sys.sht_noud = 24;
+    sys.sht_noud = 18;
 
   add = FLASH_USER_START_ADDR_CONFIG;
   sys.mod = FLASH_read(add + 8) >> 24;
@@ -1058,6 +1058,8 @@ void config_Get(void) {
     sys.inmod = '2';
     sys.clock_switch=1;
     sys.strat_time=0;
+    sys.sht_noud=18;
+    sys.tr_time=20;
   }
 
 
