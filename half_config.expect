@@ -1,0 +1,48 @@
+#!/usr/bin/expect -f
+
+set timeout -1
+send_tty "first number (in range 2001-2054): "
+expect_tty -re {(.*)\n}
+set x $expect_out(1,string)
+
+set imei "XXXX"
+set imsi "XXXX"
+
+send_tty "ready for $x, enter password: "
+expect_tty -re {([0-9a-f]*)\n}
+set password $expect_out(1,string)
+spawn socat -t0 - /dev/ttyUSB0,b9600,cs8,parenb=0,cstopb=0,clocal=0,echo=0,raw
+sleep 0.5
+set timeout 60
+expect_before {
+	"ERROR" exit
+	timeout exit
+}
+set commands {}
+lappend commands "AT+SERVADDR=65.21.75.119,1883\n"
+lappend commands "AT+CLIENT=S31-NB_$x\n"
+lappend commands "AT+UNAME=Ecomatik/K000697\n"
+lappend commands "AT+PWD=njcdnj1H3vMv\n"
+lappend commands "AT+PUBTOPIC=S31-NB/Ecomatik/K000697/S31-NB_$x/json/Pub\n"
+lappend commands "AT+SUBTOPIC=S31-NB/Ecomatik/K000697/S31-NB_$x/json/Sub\n"
+lappend commands "AT+TDC=21600\n"
+lappend commands "AT+INTMOD=2\n"
+lappend commands "AT+APN=iot.1nce.net\n"
+lappend commands "AT+CFG\n"
+foreach command $commands {
+	send $command
+	expect {
+		"OK" {sleep 0.2}
+		"Password Correct" {
+			sleep 0.2;
+			send $command
+			exp_continue
+		}
+		"Password Incorrect" {
+			send "$password\n"
+			exp_continue
+		}
+	}
+}
+close
+wait
