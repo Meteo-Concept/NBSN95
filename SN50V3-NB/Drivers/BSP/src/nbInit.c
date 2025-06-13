@@ -415,7 +415,8 @@ NB_TaskStatus nb_qband_run(const char *param) {
 NB_TaskStatus nb_qband_set(const char *param) {
   memset(buff, 0, sizeof(buff));
   if (qband_flag == 1)
-    strcat(buff, AT QBAND "=10,8,20,28,2,4,12,13,66,85,5" NEWLINE);
+    //strcat(buff, AT QBAND "=10,8,20,28,2,4,12,13,66,85,5" NEWLINE);
+    strcat(buff, AT QBAND "=2,8,20" NEWLINE);
   else
     strcat(buff, AT QBAND "?" NEWLINE);
 

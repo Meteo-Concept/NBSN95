@@ -1033,13 +1033,14 @@ void config_Get(void) {
     sys.pwd[j + 3] = (temp)&0x000000FF;
   }
   if (strlen((char *)sys.pwd) == 0) {
-    memcpy(sys.pwd, MCU_pwd, 6);
+    //memcpy(sys.pwd, MCU_pwd, 6);
+    memcpy(sys.pwd, "12345678", 8);
     sys.pwd_flag = 0;
   } else if (strlen((char *)sys.pwd) == 1 && strchr((char *)sys.pwd, '0')) {
     sys.pwd_flag = 2;
   }
 
-  sys.clock_switch = FLASH_read(add + 116) >> 24 & 0xFF;
+  sys.clock_switch = 1; //FLASH_read(add + 116) >> 24 & 0xFF;
 
   sys.strat_time = FLASH_read(add + 116) >> 8 & 0xFFFF;
 
@@ -1093,7 +1094,7 @@ void config_Get(void) {
 
   sys.csq_time = FLASH_read(add + 12) & 0xFF;
   if (sys.csq_time == 0)
-    sys.csq_time = 5;
+    sys.csq_time = 10;
 
   sys.dns_time = FLASH_read(add + 48) >> 8 & 0xFF;
 

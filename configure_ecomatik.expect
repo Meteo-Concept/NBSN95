@@ -1,13 +1,14 @@
 #!/usr/bin/expect -f
 
 set timeout -1
-send_tty "first number (in range 2001-2054): "
+send_tty "number (in range 2001-2054): "
 expect_tty -re {(20\d\d*)\n}
+set x $expect_out(1,string)
 
 set imei "XXXX"
 set imsi "XXXX"
 
-for {set x $expect_out(1,string)} {$x<2055} {incr x} {
+while {$x<2055} {
 	set timeout -1
 	send_tty "ready for $x, enter password: "
 	expect_tty -re {([0-9a-f]*)\n}
@@ -50,6 +51,9 @@ for {set x $expect_out(1,string)} {$x<2055} {incr x} {
 		"AT+TDC=21600\n"
 		"AT+INTMOD=2\n"
 		"AT+APN=iot.1nce.net\n"
+		"AT+CSQTIME=10\n"
+		"AT+QBAND=2,8,20\n"
+		"AT+PWORD=12345678\n"
 		"AT+CFG\n"
 	} {
 		send $command
@@ -71,4 +75,8 @@ for {set x $expect_out(1,string)} {$x<2055} {incr x} {
 	send_log "$x,$imei,$imsi,$password\n"
 	log_file
 	wait
+
+	send_tty "next number (in range 2001-2054): "
+	expect_tty -re {(20\d\d*)\n}
+	set x $expect_out(1,string)
 }

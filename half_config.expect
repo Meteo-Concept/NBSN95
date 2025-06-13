@@ -28,6 +28,9 @@ lappend commands "AT+SUBTOPIC=S31-NB/Ecomatik/K000697/S31-NB_$x/json/Sub\n"
 lappend commands "AT+TDC=21600\n"
 lappend commands "AT+INTMOD=2\n"
 lappend commands "AT+APN=iot.1nce.net\n"
+lappend commands "AT+CSQTIME=10\n"
+lappend commands "AT+QBAND=2,8,20\n"
+lappend commands "AT+PWORD=12345678\n"
 lappend commands "AT+CFG\n"
 foreach command $commands {
 	send $command
