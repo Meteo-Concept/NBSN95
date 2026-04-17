@@ -2,6 +2,7 @@
 #ifndef __COMMON_H__
 #define __COMMON_H__
 
+#include "stdbool.h"
 #include "adc.h"
 #include "i2c.h"
 #include "iwdg.h"
@@ -41,7 +42,7 @@ extern "C" {
  * @retval None
  */
 
-#define AT_VERSION_STRING "v1.2.3"
+#define AT_VERSION_STRING "v1.2.4"
 #define product_id 0x04
 
 typedef enum {
@@ -52,6 +53,7 @@ typedef enum {
   model5,
   model6,
   model7,
+  model8,
 } model;
 
 typedef struct {
@@ -84,6 +86,7 @@ typedef struct {
   uint8_t log_seq;
   bool clock_switch;
   uint16_t strat_time;
+  uint16_t adc_resistance;
 } SYSTEM;
 
 typedef struct {
@@ -108,7 +111,10 @@ typedef struct {
   uint8_t exit_level;
   uint8_t singal;
   uint32_t exit_count;
+  uint32_t gust_count;
   uint16_t intensity;
+  uint16_t max_gust,min_gust;
+	uint16_t wind_dir;
   uint32_t time_stamp;
   int temDs18b20_1;
   int temDs18b20_2;
@@ -128,6 +134,8 @@ typedef struct {
 #ifdef __cplusplus
 }
 #endif
+
+#define GUST_PERIOD 2250
 
 extern SYSTEM sys;
 extern SENSOR sensor;
@@ -157,5 +165,6 @@ void shtDataClear(void);
 void DatalogPrint(void);
 void DatalogClear(void);
 void get_sensorvalue(void);
+void aggregate_gust(void);
 #endif
 /************************ (C) COPYRIGHT STMicroelectronics *****END OF FILE****/

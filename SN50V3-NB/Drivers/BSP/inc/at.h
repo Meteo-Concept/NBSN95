@@ -57,6 +57,7 @@
 #define URI2 "+URI2"
 #define URI3 "+URI3"
 #define URI4 "+URI4"
+#define ADCRES "+ADCRES"
 /**********************************************/
 
 typedef enum {
@@ -163,6 +164,9 @@ ATEerror_t at_uri3_set(const char *param);
 ATEerror_t at_uri3_get(const char *param);
 ATEerror_t at_uri4_set(const char *param);
 ATEerror_t at_uri4_get(const char *param);
+
+ATEerror_t at_adcres_set(const char *param);
+ATEerror_t at_adcres_get(const char *param);
 /*Other*/
 char *rtrim(char *str);
 uint8_t hexDetection(char *str);
@@ -605,6 +609,16 @@ static const struct ATCommand_s ATCommand[] = {
 #endif
         .get = at_uri4_get,
         .set = at_uri4_set,
+        .run = at_return_error,
+    },
+    {
+        .string = AT ADCRES,
+        .size_string = sizeof(AT ADCRES) - 1,
+#ifndef NO_HELP
+        .help_string = AT ADCRES ": Get or set the value of the wind direction ADC resistor",
+#endif
+        .get = at_adcres_get,
+        .set = at_adcres_set,
         .run = at_return_error,
     },
 };
