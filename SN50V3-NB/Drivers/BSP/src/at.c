@@ -84,15 +84,15 @@ ATEerror_t at_model_get(const char *param) {
     printf(AT MODEL "=");
 #ifdef NB_1D
 #if defined NB_NS
-  printf("SN50V3-NS-1D,%s\r\n", AT_VERSION_STRING);
+  printf("CONCEPT-50-NS-1D,%s\r\n", AT_VERSION_STRING);
 #else
-  printf("SN50V3-NB-1D,%s\r\n", AT_VERSION_STRING);
+  printf("CONCEPT-50-NB-1D,%s\r\n", AT_VERSION_STRING);
 #endif
 #else
 #if defined NB_NS
-  printf("SN50V3-NS-GE,%s\r\n", AT_VERSION_STRING);
+  printf("CONCEPT-50-NS-GE,%s\r\n", AT_VERSION_STRING);
 #else
-  printf("SN50V3-NB-GE,%s\r\n", AT_VERSION_STRING);
+  printf("CONCEPT-50-NB-GE,%s\r\n", AT_VERSION_STRING);
 #endif
 #endif
   return AT_OK;
@@ -118,6 +118,8 @@ ATEerror_t at_mod_set(const char *param) {
     printf("\r\nCounting mode\r\n");
   } else if (mod == model7) {
     printf("\r\nCONCEPT-600 mode\r\n");
+  } else if (mod == model8) {
+    printf("\r\nCONCEPT-50 mode\r\n");
   } else {
     return AT_PARAM_ERROR;
   }
@@ -417,7 +419,7 @@ ATEerror_t at_inmod_set(const char *param) {
   sys.inmod = param[(pos - param) + 1];
   if (sys.inmod != '0' && sys.inmod != '1' && sys.inmod != '2' &&
       sys.inmod != '3') {
-    sys.inmod = sys.mod == 7 ? '2' : '0';
+    sys.inmod = sys.mod == 7 || sys.mod == 8 ? '2' : '0';
     return AT_PARAM_ERROR;
   }
   EX_GPIO_Init(sys.inmod - 0x30);
@@ -895,6 +897,26 @@ ATEerror_t at_uri4_set(const char *param) {
   return AT_OK;
 }
 
+/************** 			AT+ADCRES		 **************/
+ATEerror_t at_adcres_get(const char *param) {
+  if (keep)
+    printf("AT+ADCRES=");
+  printf("%u\r\n", sys.adc_resistance);
+
+  return AT_OK;
+}
+
+ATEerror_t at_adcres_set(const char *param) {
+  char *pos = strchr(param, '=');
+  uint32_t adcr = atoi((param + (pos - param) + 1));
+  if (adcr < 1000 || (adcr / 100) >= 0xFFFFFFFFU || adcr%100 > 0) {
+    return AT_PARAM_ERROR;
+  }
+
+  sys.adc_resistance = adcr / 100;
+  return AT_OK;
+}
+
 /************** 		Other		 **************/
 char *rtrim(char *str) {
   for (int i = 0; i < strlen(str); i++) {
@@ -933,6 +955,7 @@ void config_Set(void) {
       mqtt_qos_flags << 24 | mqtt_qos << 16 | sys.cert << 8 | sys.tlsmod;
   general_parameters[29] =
       sys.clock_switch << 24 | sys.strat_time << 8 | sys.log_seq;
+  general_parameters[30] = sys.adc_resistance << 16;
 
   for (uint8_t i = 0, j = 0; i < strlen((char *)user.deui); i = i + 4, j++)
     general_parameters[7 + j] = user.deui[i + 0] << 24 |
@@ -1040,7 +1063,7 @@ void config_Get(void) {
   }
   add = FLASH_USER_START_ADDR_CONFIG;
   sys.mod = FLASH_read(add + 8) >> 24;
-  if (sys.mod == 0 || sys.mod > model7)
+  if (sys.mod == 0 || sys.mod > model8)
     sys.mod = model1;
 
   sys.tdc = FLASH_read(add + 8) & 0x00FFFFFF;
@@ -1050,7 +1073,7 @@ void config_Get(void) {
   sys.inmod = FLASH_read(add + 12) >> 24;
   if (sys.inmod != '0' && sys.inmod != '1' && sys.inmod != '2' &&
       sys.inmod != '3')
-    sys.inmod = sys.mod == 7 ? '2' : '0';
+    sys.inmod = sys.mod == 7 || sys.mod == model8 ? '2' : '0';
   EX_GPIO_Init(sys.inmod - 0x30);
 
   sys.protocol = FLASH_read(add + 12) >> 16 & 0x000000FF;
@@ -1065,7 +1088,7 @@ void config_Get(void) {
   if (sensor.GapValue == 0.0)
     sensor.GapValue = 400.0;
 
-  sensor.exit_count = FLASH_read(add + 24);
+  sensor.exit_count = sys.mod == model8 ? 0 : FLASH_read(add + 24);
 
   qband_flag = (FLASH_read(add + 44)) >> 24 & 0xFF;
   sys.tr_time = (FLASH_read(add + 44)) >> 16 & 0xFF;
@@ -1101,6 +1124,8 @@ void config_Get(void) {
   sys.clock_switch = FLASH_read(add + 116) >> 24 & 0xFF;
 
   sys.strat_time = FLASH_read(add + 116) >> 8 & 0xFFFF;
+
+  sys.adc_resistance = FLASH_read(add + 120) >> 16 & 0xFFFF;
 
   sys.platform = FLASH_read(add + 48) >> 24 & 0xFF;
 

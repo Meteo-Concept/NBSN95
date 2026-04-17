@@ -15,7 +15,7 @@ extern uint8_t mqtt_qos;
 extern bool first_sample;
 extern uint8_t mqtt_qos_flags;
 SYSTEM sys = {.pwd = sys_pwd};
-SENSOR sensor = {.data = sensor_data};
+SENSOR sensor = {.data = sensor_data, .min_gust=0xFFFFU, .max_gust=0, .gust_count=0};
 USER user = {0};
 uint16_t fire_version = 0;
 uint16_t fire_pro = 0;
@@ -33,8 +33,17 @@ extern uint8_t at_downlink_flag;
 extern __IO bool ble_sleep_flags;
 static char at_downlink_data[220] = {0};
 
+#define W_SIZE 300 // enough for 10 minutes
+static float wd[W_SIZE];
+static uint16_t ws[W_SIZE];
+static uint16_t w_begin = 0, w_end = 0;
+#define MAX_WIND_VANE_R 20000
+#define DEFAULT_ADCRES 1200U
+#define M_PI     3.14159265358979323846
+#define M_PI_2 1.57079632679489661923
+
 static uint8_t hmac_key[] = {
-    // XXX
+	//
 };
 
 void product_information_print(void) {
@@ -53,7 +62,7 @@ void product_information_print(void) {
 #endif
          "Image Version: " AT_VERSION_STRING "\r\n"
          "NB-IoT Stack : " stack "\r\n"
-         "Protocol in Used: ");
+         "Protocol in Use: ");
 
   if (sys.protocol == COAP_PRO)
     printf("COAP\r\n");
@@ -163,7 +172,7 @@ void led_on(uint16_t time) {
 void BSP_sensor_Init(void) {
   HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_RESET);
   HAL_Delay(1000);
-  if ((sys.mod == model1) || (sys.mod == model3) || (sys.mod == model7)) {
+  if ((sys.mod == model1) || (sys.mod == model3) || (sys.mod == model7) || (sys.mod == model8)) {
     MX_I2C1_Init();
     if (sht2x_Detect() == 1) {
       detect_flags = 1;
@@ -420,8 +429,57 @@ void txPayLoadDeal(SENSOR *Sensor) {
     sprintf(Sensor->data + strlen(Sensor->data), "%.4x", Sensor->humSHT);
     sprintf(Sensor->data + strlen(Sensor->data), "%.8x", sensor.exit_count);
     sprintf(Sensor->data + strlen(Sensor->data), "%.4x", sensor.intensity);
+  } else if (sys.mod == model8) {
+    MX_I2C1_Init();
+    if (detect_flags == 1)
+      sht20Data();
+    else if (detect_flags == 2)
+      sht31Data();
+    HAL_I2C_MspDeInit(&hi2c1);
+    HAL_Delay(20);
+
+		sprintf(Sensor->data + strlen(Sensor->data), "%c",
+            (Sensor->temSHT >= 0) ? '0' : 'F');
+    sprintf(Sensor->data + strlen(Sensor->data), "%.3x",
+            (Sensor->temSHT >= 0) ? Sensor->temSHT : Sensor->temSHT * (-1));
+    sprintf(Sensor->data + strlen(Sensor->data), "%.4x", Sensor->humSHT);
+    sprintf(Sensor->data + strlen(Sensor->data), "%.4x", sensor.exit_count);
+    sprintf(Sensor->data + strlen(Sensor->data), "%.2x", sensor.max_gust);
+    sprintf(Sensor->data + strlen(Sensor->data), "%.2x", sensor.min_gust);
+
+    double v = 0;
+    double u = 0;
+    uint32_t w_total = 0;
+    if (w_begin > w_end) {
+	    for (int i=w_begin ; i<W_SIZE ; i++) {
+		    u += ws[i] * sin(wd[i]);
+		    v += ws[i] * cos(wd[i]);
+		    w_total += ws[i];
+	    }
+	    for (int i=0 ; i<w_end ; i++) {
+		    u += ws[i] * sin(wd[i]);
+		    v += ws[i] * cos(wd[i]);
+		    w_total += ws[i];
+	    }
+    } else {
+	    for (int i = w_begin ; i<w_end ; i++) {
+		    u += ws[i] * sin(wd[i]);
+		    v += ws[i] * cos(wd[i]);
+		    w_total += ws[i];
+	    }
+    }
+
+    if (w_total) {
+	    double mean_wd = atan2(v / w_total, u / w_total);
+	    uint16_t mean_wd_deg = (uint16_t)((5 * M_PI_2 - mean_wd) * 180 / M_PI) % 360;
+	    sensor.wind_dir = mean_wd_deg;
+    } else {
+	    sensor.wind_dir = 0xFFFF;
+    }
+    sprintf(Sensor->data + strlen(Sensor->data), "%.4x", sensor.wind_dir);
   }
   sprintf(Sensor->data + strlen(Sensor->data), "%.8x", sensor.time_stamp);
+
 
   int num = sys.sht_seq;
   for (uint8_t i = 0; i < sys.sht_noud; i++) {
@@ -430,7 +488,7 @@ void txPayLoadDeal(SENSOR *Sensor) {
       num = 32 + num;
     uint32_t r_time = *(__IO uint32_t *)(EEPROM_TIME_START_ADD + num * 0x04);
 
-    if ((sys.mod != model6) && (sys.mod != model7)) {
+    if ((sys.mod != model6) && (sys.mod != model7) && (sys.mod != model8)) {
       uint32_t r_ad0_data =
           *(__IO uint32_t *)(EEPROM_D1_AD0_START_ADD + num * 0x04);
       sprintf(Sensor->data + strlen(Sensor->data), "%.4x",
@@ -440,7 +498,7 @@ void txPayLoadDeal(SENSOR *Sensor) {
                 r_ad0_data & 0xFFFF);
       }
     }
-    if ((sys.mod == model1) || (sys.mod == model3) || (sys.mod == model7)) {
+    if ((sys.mod == model1) || (sys.mod == model3) || (sys.mod == model7) || (sys.mod == model8)) {
       uint32_t r_sht_data =
           *(__IO uint32_t *)(EEPROM_SHT_START_ADD + num * 0x04);
       sprintf(Sensor->data + strlen(Sensor->data), "%.4x",
@@ -487,6 +545,21 @@ void txPayLoadDeal(SENSOR *Sensor) {
           *(__IO uint32_t *)(EEPROM_INTENSITY_START_ADD + num * 0x04);
       sprintf(Sensor->data + strlen(Sensor->data), "%.4x",
               r_intensity & 0xFFFF);
+    }
+    if (sys.mod == model8) {
+      uint32_t r_count_data =
+          *(__IO uint32_t *)(EEPROM_COUNT_START_ADD + num * 0x04);
+      // truncate the count, we don't need that many bytes, the counter is
+      // frequently reset
+      sprintf(Sensor->data + strlen(Sensor->data), "%.4x", r_count_data & 0xFFFF);
+      uint32_t r_gust =
+          *(__IO uint32_t *)(EEPROM_ALL_GUST_START_ADD + num * 0x04);
+      sprintf(Sensor->data + strlen(Sensor->data), "%.2x",
+              (r_gust & 0xFF000000U) >> 24);
+      sprintf(Sensor->data + strlen(Sensor->data), "%.2x",
+              (r_gust & 0x00FF0000U) >> 16);
+      sprintf(Sensor->data + strlen(Sensor->data), "%.4x",
+              r_gust & 0x0000FFFFU);
     }
     sprintf(Sensor->data + strlen(Sensor->data), "%.8x", r_time);
   }
@@ -594,6 +667,40 @@ void txPayLoadDeal2(SENSOR *Sensor) {
   } else if (sys.mod == model7) {
     user_main_printf("count is %d, intensity is %d", sensor.exit_count,
                      sensor.intensity);
+  } else if (sys.mod == model8) {
+		uint16_t wind_dir;
+		double v = 0;
+    double u = 0;
+    uint32_t w_total = 0;
+    if (w_begin > w_end) {
+	    for (int i=w_begin ; i<W_SIZE ; i++) {
+		    u += ws[i] * sin(wd[i]);
+		    v += ws[i] * cos(wd[i]);
+		    w_total += ws[i];
+	    }
+	    for (int i=0 ; i<w_end ; i++) {
+		    u += ws[i] * sin(wd[i]);
+		    v += ws[i] * cos(wd[i]);
+		    w_total += ws[i];
+	    }
+    } else {
+	    for (int i = w_begin ; i<w_end ; i++) {
+		    u += ws[i] * sin(wd[i]);
+		    v += ws[i] * cos(wd[i]);
+		    w_total += ws[i];
+	    }
+    }
+
+    if (w_total) {
+	    double mean_wd = atan2(v / w_total, u / w_total);
+	    uint16_t mean_wd_deg = (uint16_t)((5 * M_PI_2 - mean_wd) * 180 / M_PI) % 360;
+	    wind_dir = mean_wd_deg;
+    } else {
+	    wind_dir = 0xFFFF;
+    }
+    user_main_printf("total count is %d, instantaneous wind is %d, max gust is %d, min wind is %d, instantaneous wind_dir is %d, wind dir is %d",
+			sensor.exit_count, sensor.gust_count, sensor.max_gust, sensor.min_gust, (int)(wd[w_end == 0 ? W_SIZE-1 : w_end - 1] * 180.f / M_PI), wind_dir
+    );
   }
 }
 
@@ -766,6 +873,17 @@ void rxPayLoadDeal(char *payload) {
            (pos_end - pos_start - 11));
     mqtt_qos = atoi(at_downlink_data);
 
+    memset(at_downlink_data, 0, 220);
+    pos_start = strstr((char *)payload, "AT+ADCRES\":\"");
+    pos_end = strchr(pos_start, '\n');
+    memcpy(at_downlink_data,
+           &nb.usart.data[pos_start - ((char *)nb.usart.data) + 12],
+           (pos_end - pos_start - 14));
+    uint32_t adcr = atoi(at_downlink_data);
+    if (adcr > 1000 && (adcr / 100) < 0xFFFFFFFFU && adcr%100 == 0) {
+      sys.adc_resistance = adcr / 100;
+    }
+
     config_Set();
     if (strstr((char *)at_downlink_data, "ATZ") != NULL) {
       user_main_printf("Reset the device after receiving the downlink...");
@@ -816,6 +934,15 @@ void rxPayLoadDeal(char *payload) {
           sys.tr_time = cc;
           sys.sht_noud = dd;
           first_sample = 0;
+        }
+        config_Set();
+      }
+      break;
+    case 0x70:
+      if (dataCom_len == 6) {
+        uint16_t adcr = (dataCom[1] << 8 | dataCom[2]);
+        if (adcr > 10) {
+           sys.adc_resistance = adcr;
         }
         config_Set();
       }
@@ -1020,7 +1147,7 @@ void shtDataINIT(void) {
 void shtDataWrite(void) {
   if (sys.sht_seq >= 32)
     sys.sht_seq = 0;
-  if (sys.mod == model1 || sys.mod == model3 || sys.mod == model7) {
+  if (sys.mod == model1 || sys.mod == model3 || sys.mod == model7 || sys.mod == model8) {
     uint32_t w_sht_data = tem_store << 16 | hum_store;
     user_main_debug("w_sht_data:%x", w_sht_data);
     HAL_FLASHEx_DATAEEPROM_Unlock();
@@ -1096,6 +1223,24 @@ void shtDataWrite(void) {
         FLASH_TYPEPROGRAMDATA_WORD,
         EEPROM_INTENSITY_START_ADD + sys.sht_seq * 0x04, w_intensity);
     HAL_FLASHEx_DATAEEPROM_Lock();
+  } else if (sys.mod == model8) {
+    uint32_t w_count_data = sensor.exit_count;
+    user_main_debug("w_count_data:%x", w_count_data);
+    HAL_FLASHEx_DATAEEPROM_Unlock();
+    HAL_FLASHEx_DATAEEPROM_Program(FLASH_TYPEPROGRAMDATA_WORD,
+                                   EEPROM_COUNT_START_ADD + sys.sht_seq * 0x04,
+                                   w_count_data);
+    HAL_FLASHEx_DATAEEPROM_Lock();
+    uint32_t w_gust = 
+            (((uint32_t)sensor.max_gust & 0x000000FF) << 24) |
+            (((uint32_t)sensor.min_gust & 0x000000FF) << 16) |
+            (sensor.wind_dir & 0x0000FFFF);
+    user_main_debug("w_gust:%x", w_gust);
+    HAL_FLASHEx_DATAEEPROM_Unlock();
+    HAL_FLASHEx_DATAEEPROM_Program(
+        FLASH_TYPEPROGRAMDATA_WORD,
+        EEPROM_ALL_GUST_START_ADD + sys.sht_seq * 0x04, w_gust);
+    HAL_FLASHEx_DATAEEPROM_Lock();
   }
 
   HAL_FLASHEx_DATAEEPROM_Unlock();
@@ -1119,6 +1264,7 @@ void shtDataClear(void) {
     HAL_FLASHEx_DATAEEPROM_Erase(EEPROM_COUNT_START_ADD + i * 0x04);
     HAL_FLASHEx_DATAEEPROM_Erase(EEPROM_INTENSITY_START_ADD + i * 0x04);
     HAL_FLASHEx_DATAEEPROM_Erase(EEPROM_WEIGHT_START_ADD + i * 0x04);
+    HAL_FLASHEx_DATAEEPROM_Erase(EEPROM_ALL_GUST_START_ADD + i * 0x04);
   }
   HAL_FLASHEx_DATAEEPROM_Lock();
 }
@@ -1133,6 +1279,8 @@ void shtDataPrint(void) {
     if (r_time != 0) {
       int16_t tem, hum, d1, d2, d3;
       uint16_t ad0, ad1, ad4, distance, intensity;
+			uint16_t total_wind, wind_dir;
+			uint8_t max_gust, min_wind;
       int32_t weight;
       uint32_t count;
       if (sys.mod == model1) {
@@ -1233,6 +1381,23 @@ void shtDataPrint(void) {
                (float)tem / 10.0, (float)hum / 10.0, count,
                (float)intensity / 10.0);
         GetTime(r_time);
+      } else if (sys.mod == model8) {
+        uint32_t r_sht_data =
+            *(__IO uint32_t *)(EEPROM_SHT_START_ADD + num * 0x04);
+        user_main_debug("r_sht_data:%x", r_sht_data);
+        tem = ((r_sht_data >> 16) & 0xFFFF);
+        hum = (r_sht_data & 0xFFFF);
+        uint32_t r_count_data =
+            *(__IO uint32_t *)(EEPROM_COUNT_START_ADD + num * 0x04);
+        total_wind = r_count_data & 0xFFFFU;
+        uint32_t r_count_gust =
+            *(__IO uint32_t *)(EEPROM_ALL_GUST_START_ADD + num * 0x04);
+        max_gust = (r_count_gust & 0xFF000000U) >> 24;
+        min_wind = (r_count_gust & 0x00FF0000U) >> 16;
+        wind_dir = r_count_gust & 0x0000FFFFU;
+        printf("mod8: tem:%.2f, hum:%.2f, total_wind: %d, max_gust: %d, min_wind: %d, wind_dir: %d, ",
+                        (float)tem / 10.0, (float)hum / 10.0, total_wind, max_gust, min_wind, wind_dir);
+        GetTime(r_time);
       }
     }
     num++;
@@ -1263,7 +1428,7 @@ void DatalogClear(void) {
 void get_sensorvalue(void) {
   HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_RESET);
   HAL_Delay(500 + sys.power_time);
-  if ((sys.mod == model1) || (sys.mod == model3) || (sys.mod == model7)) {
+  if ((sys.mod == model1) || (sys.mod == model3) || (sys.mod == model7) || (sys.mod == model8)) {
     MX_I2C1_Init();
     if (detect_flags == 1)
       sht20Data();
@@ -1272,7 +1437,7 @@ void get_sensorvalue(void) {
     HAL_I2C_MspDeInit(&hi2c1);
     HAL_Delay(20);
   }
-  if ((sys.mod != model6) && (sys.mod != model7)) {
+  if ((sys.mod != model6) && (sys.mod != model7) && (sys.mod != model8)) {
     adc0_datalog = ADCModel(ADC_CHANNEL_4);
     if ((sys.mod != model3)) {
       DS18B20_GetTemp_SkipRom(1);
@@ -1318,4 +1483,39 @@ void get_sensorvalue(void) {
     WEIGHT_DOUT_DeInit();
   }
   HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_SET);
+}
+
+void aggregate_gust(void)
+{
+  if (sensor.gust_count > sensor.max_gust) {
+    sensor.max_gust = sensor.gust_count;
+  }
+  if (sensor.gust_count < sensor.min_gust) {
+    sensor.min_gust = sensor.gust_count;
+  }
+
+  HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_RESET);
+	HAL_Delay(200);
+  adc4_datalog = ADCModel(ADC_CHANNEL_4);
+  HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_SET);
+
+  uint16_t r = (sys.adc_resistance * 100) * adc4_datalog / (5000 - adc4_datalog);
+  if (r > MAX_WIND_VANE_R) {
+    r = MAX_WIND_VANE_R;
+  }
+  wd[w_end] = ((float)r)*2*M_PI / MAX_WIND_VANE_R;
+  ws[w_end] = sensor.gust_count;
+  user_main_debug(" begin:%u, end:%u, last adc: %d, last R: %d, last_wd:%f, last_ws:%u\r\n", w_begin, w_end, adc4_datalog, r, wd[w_end] * 180/M_PI, ws[w_end]);
+  w_end++;
+  if (w_begin > w_end) {
+    w_begin++;
+  }
+  if (w_end >= W_SIZE) { //circular buffer
+    w_end = 0;
+    w_begin = 1;
+  }
+  if (w_begin >= W_SIZE) {
+    w_begin = 0;
+  }
+  sensor.gust_count = 0;
 }

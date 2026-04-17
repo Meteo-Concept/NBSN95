@@ -77,13 +77,25 @@ uint16_t ADCModel(uint32_t channel) {
   stob(buff, 6);
 
   float adc_mV_average = (buff[1] + buff[2] + buff[3] + buff[4]) / 4;
-  if (channel == ADC_CHANNEL_0)
-    user_main_printf("adc_mV(1):%.2f", adc_mV_average);
-  else if (channel == ADC_CHANNEL_1)
+  if (channel == ADC_CHANNEL_0) {
+		if (sys.mod == model8) {
+			user_main_debug("adc_mV(1):%.2f", adc_mV_average);
+		} else {
+			user_main_printf("adc_mV(1):%.2f", adc_mV_average);
+		}
+  } else if (channel == ADC_CHANNEL_1) {
+	if (sys.mod == model8) {
+    user_main_debug("adc_mV(2):%.2f", adc_mV_average);
+		} else {
     user_main_printf("adc_mV(2):%.2f", adc_mV_average);
-  else if (channel == ADC_CHANNEL_4)
-    user_main_printf("adc_mV(3):%.2f", adc_mV_average);
-
+		}
+  } else if (channel == ADC_CHANNEL_4) {
+		if (sys.mod == model8) {
+			user_main_debug("adc_mV(3):%.2f", adc_mV_average);
+		} else {
+			user_main_printf("adc_mV(3):%.2f", adc_mV_average);
+		}
+	}
   uint16_t adc_mV_ = adc_mV_average;
   return adc_mV_;
 }

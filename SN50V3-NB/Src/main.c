@@ -115,6 +115,10 @@ extern bool clock_cal_time_flag;
 
 uint32_t lastCountInt = 0;
 
+bool gust_timer_started = false;
+int gust_flag = 0;
+
+
 bool first_clock_flag = 0;
 uint8_t first_clock_time = 0;
 uint8_t MCU_ID[8];
@@ -133,6 +137,7 @@ TimerEvent_t PressButtonTimeoutTimer;
 TimerEvent_t nb_intTimeoutTimer;
 TimerEvent_t timesampleTimer;
 TimerEvent_t CalibrationtimeTimer;
+TimerEvent_t GustTimer;
 void LoraStartTx(void);
 void OnTxTimerEvent(void);
 void OnCheckBLETimesEvent(void);
@@ -141,6 +146,7 @@ void nb_intTimeoutEvent(void);
 void OnPressButtonTimesLedEvent(void);
 void rename_ble(void);
 void LoraStartCheckBLE(void);
+void OnGustTimerEvent(void);
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 void user_key_event(void);
@@ -215,6 +221,7 @@ int main(void) {
   TimerInit(&CalibrationtimeTimer, onCalibrationtimeEvent);
   onCalibrationtimeEvent();
   MX_CRC_Init();
+	
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -305,6 +312,8 @@ int main(void) {
       TimerStop(&TxTimer);
       TimerStop(&timesampleTimer);
       TimerStop(&CalibrationtimeTimer);
+      TimerStop(&GustTimer);
+			gust_timer_started = false;
       task_num = _AT_CFUNOFF;
       NBTASK(&task_num);
 
@@ -437,6 +446,20 @@ static void USERTASK(void) {
     lpuart_recieve_flag = 0;
     memset(nb.usart.data, 0, NB_RX_SIZE);
   }
+	
+	if (sys.mod == model8 && !gust_timer_started && sleep_status == 0) {
+    TimerInit(&GustTimer, &OnGustTimerEvent);
+    TimerSetValue(&GustTimer, GUST_PERIOD);
+    TimerStart(&GustTimer);
+		gust_timer_started = true;
+ }
+	
+ if (sys.mod == model8 && gust_flag == 1 && nb.uplink_flag != send && sleep_status == 0) {
+		aggregate_gust();
+	 gust_flag = 0;
+    TimerSetValue(&GustTimer, GUST_PERIOD);
+    TimerStart(&GustTimer);
+ }
 
   if (tdc_clock_log_flag == 1 && sys.clock_switch == 1 &&
       nb.uplink_flag != send && sleep_status == 0) {
@@ -448,6 +471,13 @@ static void USERTASK(void) {
     shtDataWrite();
     tdc_clock_log_flag = 0;
     sensor.intensity = 0;
+    if (sys.mod == model8) {
+      sensor.exit_count = 0;
+    }
+    sensor.gust_count = 0;
+    sensor.min_gust = 0xFFFFU;
+    sensor.max_gust = 0;
+    sensor.wind_dir = 0xFFFFU;
   }
   if (/*nb.recieve_flag == NB_RECIEVE &&*/ nb.dns_flag == running) {
     int dns_num = 7;
@@ -788,6 +818,8 @@ void user_key_event(void) {
       TimerStop(&TxTimer);
       TimerStop(&timesampleTimer);
       TimerStop(&CalibrationtimeTimer);
+      TimerStop(&GustTimer);
+			gust_timer_started = false;
       task_num = _AT_CFUNOFF;
       NBTASK(&task_num);
 
@@ -837,6 +869,9 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
           sensor.intensity = newIntensity;
         }
       }
+    } else if (sys.mod == model8) {
+      sensor.exit_count++;
+      sensor.gust_count++;
     } else if (nb.net_flag == success && sys.mod != model6 &&
                sys.mod != model7 &&
                (task_num < _AT_COAP_CONFIG || task_num > _AT_TCP_CLOSE)) {
@@ -951,6 +986,13 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart) {
   //		HAL_UART_Receive_IT(&huart2,(uint8_t*)&rxbuf,RXSIZE);
   //	}
 }
+
+void OnGustTimerEvent(void)
+{
+	 gust_flag = 1;
+}
+
+
 /* USER CODE END 4 */
 
 /**

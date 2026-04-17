@@ -66,6 +66,13 @@ void pro_data_thingspeak(void) {
             hum_value);
     sprintf(buff1 + strlen(buff1), "field7=%.1f",
             (float)sensor.intensity / 10.f);
+  } else if (sys.mod == model8) {
+    sprintf(buff1 + strlen(buff1), "field4=%d", sensor.exit_count);
+    sprintf(buff1 + strlen(buff1), "field5=%.1f&field6=%.1f", tem_value,
+            hum_value);
+    sprintf(buff1 + strlen(buff1), "field8=%d", sensor.max_gust);
+    sprintf(buff1 + strlen(buff1), "field9=%d", sensor.min_gust);
+    sprintf(buff1 + strlen(buff1), "field10=%d", sensor.wind_dir);
   }
 
   sprintf(buff + strlen(buff), "%d,%s\r\n", strlen(buff1), buff1);
@@ -89,6 +96,7 @@ void pro_data(void) {
     int num = sys.sht_seq;
     int16_t tem, hum, d1, d2, d3;
     uint16_t ad0, ad1, ad4, distance, intensity;
+		uint16_t max_gust, min_wind, wind_dir;
     uint32_t count;
     int32_t weight;
     time_t curtime;
@@ -156,7 +164,13 @@ void pro_data(void) {
         uint32_t r_intensity =
             *(__IO uint32_t *)(EEPROM_INTENSITY_START_ADD + num * 0x04);
         intensity = r_intensity & 0xFFFF;
-      }
+      } else if (sys.mod == model8) {
+        uint32_t r_gust =
+            *(__IO uint32_t *)(EEPROM_ALL_GUST_START_ADD + num * 0x04);
+				max_gust = r_gust & 0xFF000000 >> 24;
+				min_wind = r_gust & 0x00FF0000 >> 16;
+				wind_dir = r_gust & 0x0000FFFF;
+			}
       sprintf(buff + strlen(buff), ",\"%d\":", i + 1);
       if (sys.mod == model1) {
         sprintf(buff + strlen(buff), "[%.1f,%.1f,%d,%.1f,\"%s\"]",
@@ -180,6 +194,10 @@ void pro_data(void) {
         sprintf(buff + strlen(buff), "[%.1f,%.1f,%d,%.1f,\"%s\"]",
                 (float)tem / 10.0, (float)hum / 10.0, count,
                 (float)intensity / 10.0, mini);
+      } else if (sys.mod == model8) {
+        sprintf(buff + strlen(buff), "[%.1f,%.1f,%d,%d,%d,%d]",
+                (float)tem / 10.0, (float)hum / 10.0, count,
+                max_gust, min_wind, wind_dir);
       }
     }
     strcat(buff, (char *)"}");
@@ -247,5 +265,12 @@ void mode_data(char *buff) {
     sprintf(buff + strlen(buff), "\"count\":%d,", sensor.exit_count);
     sprintf(buff + strlen(buff), "\"intensity\":%.1f",
             (float)sensor.intensity / 10.0);
+  } else if (sys.mod == model8) {
+    sprintf(buff + strlen(buff), "\"temperature\":%.1f,\"humidity\":%.1f,",
+            tem_value, hum_value);
+    sprintf(buff + strlen(buff), "\"count\":%d,", sensor.exit_count);
+    sprintf(buff + strlen(buff), "\"max_gust\":%d", sensor.max_gust);
+    sprintf(buff + strlen(buff), "\"min_wind\":%d", sensor.min_gust);
+    sprintf(buff + strlen(buff), "\"wind_dir\":%d", sensor.wind_dir);
   }
 }
