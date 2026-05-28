@@ -59,7 +59,7 @@
 
 /* Private macro -------------------------------------------------------------*/
 /* USER CODE BEGIN PM */
-
+#define LOCKOUT_INT_DELAY 500
 /* USER CODE END PM */
 
 /* Private variables ---------------------------------------------------------*/
@@ -112,6 +112,9 @@ uint8_t nb_no_rev= 0;
 uint8_t user_key_exti_flag=0;
 extern int32_t cal_time_difference;
 extern bool clock_cal_time_flag;
+uint32_t lastCountInt=0;
+bool gust_timer_started=false;
+int gust_flag=0;
 bool act_network_flag=0;
 bool first_clock_flag=0;
 uint8_t first_clock_time=0;
@@ -1008,7 +1011,7 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 	{		
 		if(sys.mod == model6||(sys.mod == model8 && sensor.count_mode==1)||sys.mod == model9)
 			sensor.exit_count++;
-		else if(nb.net_flag == success && sys.mod != model6&& sys.mod != model9 && (task_num < _AT_COAP_CONFIG || task_num > _AT_TCP_CLOSE))
+		else if(nb.net_flag == success && sys.mod != model6&& sys.mod != model9 && sys.mod <model70 && (task_num < _AT_COAP_CONFIG || task_num > _AT_TCP_CLOSE))
 		{
 			if(nb.uplink_flag == no_status)
 			{
@@ -1021,7 +1024,6 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 			sensor.exit_state = 1;
 			LPM_DisableStopMode();
 			}
-		}
     } else if (sys.mod == model70) {
       uint32_t diff = TimerGetElapsedTime(lastCountInt);
       if (diff > LOCKOUT_INT_DELAY) {
@@ -1038,18 +1040,9 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
     } else if (sys.mod == model71) {
       sensor.exit_count++;
       sensor.gust_count++;
-    } else if (nb.net_flag == success && sys.mod != model6 &&
-               sys.mod != model7 &&
-               (task_num < _AT_COAP_CONFIG || task_num > _AT_TCP_CLOSE)) {
-      if (nb.uplink_flag == no_status) {
-        task_num = _AT_QSCLKOFF;
-        nb.uplink_flag = send;
-        sys.exit_flag = 1;
-        sensor.exit_level = HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_15);
-        sensor.exit_state = 1;
-        LPM_DisableStopMode();
-      }
     }
+	}
+    
 	else if(GPIO_Pin == GPIO_PIN_4)
 	{
 		if(sys.mod == model8 && sensor.count_mode==1)

@@ -695,7 +695,7 @@ void txPayLoadDeal(SENSOR* Sensor)
 				num=32+num;
 			uint32_t r_time=*(__IO uint32_t *)(EEPROM_TIME_START_ADD+num*0x04);
 
-			if((sys.mod!=model6)&&(sys.mod!=model8)&&(sys.mod!=model9))
+			if((sys.mod!=model6)&&(sys.mod!=model8)&&(sys.mod!=model9)&&(sys.mod<model70))
      {
 			 uint32_t r_ad0_data=*(__IO uint32_t *)(EEPROM_D1_AD0_START_ADD+num*0x04);
 			 sprintf(Sensor->data+strlen(Sensor->data), "%.4x", (r_ad0_data>>16)&0xFFFF);
@@ -704,7 +704,7 @@ void txPayLoadDeal(SENSOR* Sensor)
 				 sprintf(Sensor->data+strlen(Sensor->data), "%.4x", r_ad0_data&0xFFFF);
 			 }
 		 }
-			if((sys.mod==model1)||(sys.mod==model3)||(sys.mod==model9))
+			if((sys.mod==model1)||(sys.mod==model3)||(sys.mod==model9)||(sys.mod==model70)||(sys.mod==model71))
      {
 			uint32_t r_sht_data=*(__IO uint32_t *)(EEPROM_SHT_START_ADD+num*0x04);
 			sprintf(Sensor->data+strlen(Sensor->data), "%.4x", (r_sht_data>>16)&0xFFFF);
@@ -1541,7 +1541,7 @@ void shtDataWrite(void)
 {	
 	if(sys.sht_seq>=32)
 		sys.sht_seq = 0;
-  if(sys.mod == model1 ||sys.mod == model3||sys.mod == model9||sys.mod == model10||sys.mode == model70)
+  if(sys.mod == model1 ||sys.mod == model3||sys.mod == model9||sys.mod == model10||sys.mod == model70)
 	{
 	uint32_t w_sht_data=tem_store<<16 | hum_store;	
 	user_main_debug("w_sht_data:%x",w_sht_data);
@@ -1959,7 +1959,7 @@ void get_sensorvalue(void)
 {
 		HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_RESET);	
 	  HAL_Delay(500+sys.power_time);
-			if((sys.mod==model1)||(sys.mod==model3)||(sys.mod=model70))
+			if((sys.mod==model1)||(sys.mod==model3)||(sys.mod==model70))
   {
 		MX_I2C1_Init();
     if(detect_flags == 1)

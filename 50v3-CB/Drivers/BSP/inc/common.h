@@ -58,7 +58,7 @@ typedef enum
  model8 ,
  model9 ,
  model10 ,
- model70 ,
+ model70=70 ,
  model71 ,
 }model;
 

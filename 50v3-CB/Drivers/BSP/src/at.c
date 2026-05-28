@@ -1671,7 +1671,7 @@ void config_Get(void)
 		sys.gps_tdc =24;
 
 	sys.mod = FLASH_read(add+8) >>24;
-	if(sys.mod == 0 || sys.mod > model10)
+	if(sys.mod == 0 || (sys.mod > model10 && sys.mod < model70) || sys.mod > model71)
 		sys.mod = model1;
 
 	sys.tdc = FLASH_read(add+8)  & 0x00FFFFFF;
@@ -1693,6 +1693,7 @@ void config_Get(void)
 	sensor.GapValue = FLASH_read(add+20)/10000.0;
 	if(sensor.GapValue == 0.0)
 		sensor.GapValue = 400.0;
+	
 
 	sensor.exit_count = sys.mod == model71 ? 0 : FLASH_read(add+24);
 
@@ -1731,6 +1732,8 @@ void config_Get(void)
 	sys.strat_time = FLASH_read(add+116)>>8 &0xFFFF;
 
   sys.adc_resistance = FLASH_read(add + 124) >> 16 & 0xFFFF;
+	if (sys.adc_resistance==0)
+		sys.adc_resistance=1200U;
 
   ipv46 = FLASH_read(add+120) &0xFF;
 	if(ipv46 == 0)
