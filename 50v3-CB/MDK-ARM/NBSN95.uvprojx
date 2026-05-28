@@ -50,7 +50,7 @@
             <InvalidFlash>1</InvalidFlash>
           </TargetStatus>
           <OutputDirectory>NBSN95\</OutputDirectory>
-          <OutputName>CONCEPT50-NS-GE</OutputName>
+          <OutputName>CONCEPT50-CS-GE</OutputName>
           <CreateExecutable>1</CreateExecutable>
           <CreateLib>0</CreateLib>
           <CreateHexFile>1</CreateHexFile>
