@@ -1507,7 +1507,7 @@ void aggregate_gust(void)
   ws[w_end] = sensor.gust_count;
   user_main_debug(" begin:%u, end:%u, last adc: %d, last R: %d, last_wd:%f, last_ws:%u\r\n", w_begin, w_end, adc4_datalog, r, wd[w_end] * 180/M_PI, ws[w_end]);
   w_end++;
-  if (w_begin > w_end) {
+  if (w_begin >= w_end) {
     w_begin++;
   }
   if (w_end >= W_SIZE) { //circular buffer
