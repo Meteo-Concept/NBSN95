@@ -207,6 +207,7 @@ void DatalogPrint(void);
 void DatalogClear(void);
 void get_sensorvalue(void);
 void aggregate_gust(void);
+void reset_wind_aggregate(void);
 void Entersleep_Write(uint32_t write_sleep);
 #endif
 /************************ (C) COPYRIGHT STMicroelectronics *****END OF FILE****/

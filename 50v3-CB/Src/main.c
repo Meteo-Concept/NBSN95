@@ -502,6 +502,18 @@ static void USERTASK(void)
 			HAL_Delay(1500);					//Waiting to Send
 		}
 	}
+	
+	if (sys.mod==model71 && !gust_timer_started && sleep_status==0) {
+		TimerInit(&GustTimer, &OnGustTimerEvent);
+		TimerSetValue(&GustTimer, GUST_PERIOD);
+		TimerStart(&GustTimer);
+		gust_timer_started = true;
+	}
+	
+	if (sys.mod==model71 && gust_flag==1 && nb.uplink_flag!=send && sleep_status==0) {
+		aggregate_gust();
+		gust_flag = 0;
+	}
 		
 	if(uart2_recieve_flag == 1)
 	{
@@ -519,6 +531,7 @@ static void USERTASK(void)
 
 	if(tdc_clock_log_flag==1 && sys.clock_switch==1 && nb.uplink_flag !=send&& nb.uplink_flag !=running && sleep_status==0)
 	{
+		user_main_printf("Collecting and archiving a new datapoint");
     get_sensorvalue();
 		SysTime_t sysTimeCurrent = { 0 };
 		sysTimeCurrent=SysTimeGet();
@@ -527,13 +540,9 @@ static void USERTASK(void)
 		shtDataWrite();
 		tdc_clock_log_flag=0;
 		sensor.intensity = 0;
-		if (sys.mod == model8) {
-		  sensor.exit_count = 0;
+		if (sys.mod == model71) {
+		  reset_wind_aggregate();
 		}
-		sensor.gust_count = 0;
-		sensor.min_gust = 0xFFFFU;
-		sensor.max_gust = 0;
-		sensor.wind_dir = 0xFFFFU;
 	}
 	if(/*nb.recieve_flag == NB_RECIEVE &&*/ nb.dns_flag == running )
 	{
@@ -1205,8 +1214,10 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 }
 
 void OnGustTimerEvent(void)
-{
-	 gust_flag = 1;
+{	
+	TimerSetValue(&GustTimer, GUST_PERIOD);
+	TimerStart(&GustTimer);
+	gust_flag = 1;
 }
 
 

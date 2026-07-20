@@ -5,6 +5,8 @@
 #include "crc.h"
 #include "hash/cmox_sha256.h"
 #include "nbInit.h"
+#include "time.h"
+#include "hw_rtc.h"
 
 static uint8_t sys_pwd[10]={0};
 static char sensor_data[1400]={0};
@@ -42,16 +44,17 @@ bool tmp117_connect_status=0;
 static float wd[W_SIZE];
 static uint16_t ws[W_SIZE];
 static uint16_t w_begin = 0, w_end = 0;
+static uint32_t lastAggregationTime = 0;
 #define MAX_WIND_VANE_R 20000
 #define DEFAULT_ADCRES 1200U
 #define M_PI     3.14159265358979323846
 #define M_PI_2 1.57079632679489661923
 
 static uint8_t hmac_key[] = {
-	0x00, 0x00, 0x00, 0x00,	 	0x00, 0x00, 0x00, 0x00,
-	0x00, 0x00, 0x00, 0x00, 	0x00, 0x00, 0x00, 0x00,
-	0x00, 0x00, 0x00, 0x00, 	0x00, 0x00, 0x00, 0x00,
-	0x00, 0x00, 0x00, 0x00, 	0x00, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 };
 
 void product_information_print(void)
@@ -396,13 +399,13 @@ void txPayLoadDeal(SENSOR* Sensor)
 	sprintf(Sensor->data+strlen(Sensor->data), "%c", 'f');
 	for(int i=0;i<strlen((char*)user.ccid);i++)
 		sprintf(Sensor->data+strlen(Sensor->data), "%c",  user.ccid[i]);
-		sprintf(Sensor->data+strlen(Sensor->data), "%.2x",  0x4c);
-		sprintf(Sensor->data+strlen(Sensor->data), "%.2x",  string_touint());
+	sprintf(Sensor->data+strlen(Sensor->data), "%.2x",  0x4c);
+	sprintf(Sensor->data+strlen(Sensor->data), "%.2x",  string_touint());
 
 	sprintf(Sensor->data+strlen(Sensor->data), "%.4x", Sensor->batteryLevel_mV);
 	sprintf(Sensor->data+strlen(Sensor->data), "%.2x", Sensor->singal);
 	sprintf(Sensor->data+strlen(Sensor->data), "%.2x", sys.mod);
-
+	
 	if(sys.mod == model1)
 	{
 		Sensor->temDs18b20_1 = (int)(DS18B20_GetTemp_SkipRom(1)*10);
@@ -618,7 +621,9 @@ void txPayLoadDeal(SENSOR* Sensor)
 		sprintf(Sensor->data+strlen(Sensor->data), "%.2x", Sensor->exit_state);
 		sprintf(Sensor->data+strlen(Sensor->data), "%.2x", Sensor->exit_level);
 		sprintf(Sensor->data+strlen(Sensor->data), "%.4x", Sensor->temSHT);
-  } else if (sys.mod == model70) {
+  }
+	else if (sys.mod == model70)
+	{
     MX_I2C1_Init();
     if (detect_flags == 1)
       sht20Data();
@@ -634,7 +639,9 @@ void txPayLoadDeal(SENSOR* Sensor)
     sprintf(Sensor->data + strlen(Sensor->data), "%.4x", Sensor->humSHT);
     sprintf(Sensor->data + strlen(Sensor->data), "%.8x", sensor.exit_count);
     sprintf(Sensor->data + strlen(Sensor->data), "%.4x", sensor.intensity);
-  } else if (sys.mod == model71) {
+  }
+	else if (sys.mod == model71)
+	{
     MX_I2C1_Init();
     if (detect_flags == 1)
       sht20Data();
@@ -649,8 +656,8 @@ void txPayLoadDeal(SENSOR* Sensor)
             (Sensor->temSHT >= 0) ? Sensor->temSHT : Sensor->temSHT * (-1));
     sprintf(Sensor->data + strlen(Sensor->data), "%.4x", Sensor->humSHT);
     sprintf(Sensor->data + strlen(Sensor->data), "%.4x", sensor.exit_count);
-    sprintf(Sensor->data + strlen(Sensor->data), "%.2x", sensor.max_gust);
-    sprintf(Sensor->data + strlen(Sensor->data), "%.2x", sensor.min_gust);
+    sprintf(Sensor->data + strlen(Sensor->data), "%.2x", (uint8_t)sensor.max_gust);
+    sprintf(Sensor->data + strlen(Sensor->data), "%.2x", (uint8_t)sensor.min_gust);
 
     double v = 0;
     double u = 0;
@@ -791,9 +798,9 @@ void txPayLoadDeal(SENSOR* Sensor)
 				uint32_t r_gust =
 					*(__IO uint32_t *)(EEPROM_ALL_GUST_START_ADD + num * 0x04);
 				sprintf(Sensor->data + strlen(Sensor->data), "%.2x",
-						r_gust & 0xFF000000U >> 24);
+						(r_gust & 0xFF000000U) >> 24);
 				sprintf(Sensor->data + strlen(Sensor->data), "%.2x",
-						r_gust & 0x00FF0000U >> 16);
+						(r_gust & 0x00FF0000U) >> 16);
 				sprintf(Sensor->data + strlen(Sensor->data), "%.4x",
 						r_gust & 0x0000FFFFU);
 			}
@@ -1670,8 +1677,8 @@ void shtDataWrite(void)
                                    EEPROM_COUNT_START_ADD + sys.sht_seq * 0x04,
                                    w_count_data);
     HAL_FLASHEx_DATAEEPROM_Lock();
-    uint32_t w_gust = ((uint32_t)sensor.max_gust & 0x000000FF << 24) |
-		                           ((uint32_t)sensor.min_gust & 0x000000FF << 16)  |
+    uint32_t w_gust = (((uint32_t)sensor.max_gust & 0x000000FF) << 24) |
+		                           (((uint32_t)sensor.min_gust & 0x000000FF) << 16)  |
 		                           (sensor.wind_dir & 0x0000FFFF);
     user_main_debug("w_gust:%x", w_gust);
     HAL_FLASHEx_DATAEEPROM_Unlock();
@@ -1886,8 +1893,8 @@ void shtDataPrint(void)
 					total_wind = r_count_data & 0xFFFFU;
         uint32_t r_count_gust =
             *(__IO uint32_t *)(EEPROM_ALL_GUST_START_ADD + num * 0x04);
-					max_gust = r_count_gust & 0xFF000000U >> 24;
-					min_wind = r_count_gust & 0x00FF0000U >> 16;
+					max_gust = (r_count_gust & 0xFF000000U) >> 24;
+					min_wind = (r_count_gust & 0x00FF0000U) >> 16;
 					wind_dir = r_count_gust & 0x0000FFFFU;
 				printf("mod71: tem:%.2f, hum:%.2f, total_wind: %d, max_gust: %d, min_wind: %d, wind_dir: %d, ",
 					 (float)tem / 10.0, (float)hum / 10.0, total_wind, max_gust, min_wind, wind_dir);
@@ -1958,7 +1965,7 @@ void DatalogClear(void)
 void get_sensorvalue(void)
 {
 		HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_RESET);	
-	  HAL_Delay(500+sys.power_time);
+	  HAL_Delay(sys.power_time);
 			if((sys.mod==model1)||(sys.mod==model3)||(sys.mod==model70))
   {
 		MX_I2C1_Init();
@@ -2074,6 +2081,17 @@ void get_sensorvalue(void)
 
 void aggregate_gust(void)
 {
+	uint32_t ticks = HAL_GetTick();
+	uint32_t elapsed_time = ticks - lastAggregationTime;
+	user_main_debug("Elapsed time: %d", elapsed_time);
+	lastAggregationTime = ticks;
+	
+	if (elapsed_time > 2 * GUST_PERIOD) {
+		user_main_printf("Warning: too much time elapsed since last aggregation, discarding datapoint");
+		sensor.gust_count = 0;
+		return;
+	}
+	
   if (sensor.gust_count > sensor.max_gust) {
     sensor.max_gust = sensor.gust_count;
   }
@@ -2082,6 +2100,7 @@ void aggregate_gust(void)
   }
 
   HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_RESET);
+	HAL_Delay(10);
   adc4_datalog = ADCModel(ADC_CHANNEL_0);
   HAL_GPIO_WritePin(Power_5v_GPIO_Port, Power_5v_Pin, GPIO_PIN_SET);
 
@@ -2090,7 +2109,7 @@ void aggregate_gust(void)
     r = MAX_WIND_VANE_R;
   }
   wd[w_end] = r*2*M_PI / MAX_WIND_VANE_R;
-  ws[w_end] = sensor.gust_count;
+  ws[w_end] = sensor.gust_count * GUST_PERIOD / elapsed_time;
   user_main_debug(" begin:%u, end:%u, last_wd:%f, last_ws:%u\r\n", w_begin, w_end, wd[w_end], ws[w_end]);
   w_end++;
   if (w_begin >= w_end) {
@@ -2104,6 +2123,18 @@ void aggregate_gust(void)
     w_begin = 0;
   }
   sensor.gust_count = 0;
+}
+
+void reset_wind_aggregate(void)
+{
+	w_begin = 0;
+	w_end = 0;
+	sensor.gust_count = 0;
+	sensor.exit_count = 0;
+	sensor.min_gust = 0xFFFFU;
+	sensor.max_gust = 0;
+	sensor.wind_dir = 0xFFFFU;
+	lastAggregationTime = HAL_GetTick();
 }
 
 void Entersleep_Write(uint32_t write_sleep)

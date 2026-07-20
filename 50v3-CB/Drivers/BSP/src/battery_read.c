@@ -86,6 +86,8 @@ uint16_t ADCModel(uint32_t channel)
 		user_main_printf("adc_mV(1):%.2f",adc_mV);
 	else if(channel == ADC_CHANNEL_1)
 		user_main_printf("adc_mV(2):%.2f",adc_mV);
+	else if(channel == ADC_CHANNEL_0 && sys.mod==model71)
+		user_main_debug("adc_mV(3):%.2f",adc_mV);
 	else if(channel == ADC_CHANNEL_0)
 		user_main_printf("adc_mV(3):%.2f",adc_mV);
   }
